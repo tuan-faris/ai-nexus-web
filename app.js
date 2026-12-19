@@ -59,20 +59,48 @@
     },()=>{void load();}).subscribe(status=>{stream=status==='SUBSCRIBED'?'Realtime connected':'Polling fallback';render();});}
     void load();
   }
+  async function passcodeRequest(body, authenticated = false) {
+    const headers={'Content-Type':'application/json','apikey':config.publishableKey};
+    if(authenticated){const {data}=await client.auth.getSession();if(!data.session)throw new Error('Sign-in required');headers.Authorization='Bearer '+data.session.access_token;}
+    const response=await fetch(config.url+'/functions/v1/nexus-passcode',{method:'POST',headers,body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(25000)});
+    let data={};try{data=await response.json();}catch{}
+    if(!response.ok){const error=new Error(data.error||'Passcode service is unavailable.');error.retryAfter=Number(data.retry_after)||0;throw error;}
+    return data;
+  }
   async function init() {
     if(!/^https:\/\/[^/]+\/?$/.test(config.url||'') || !(config.publishableKey||'').startsWith('sb_publishable_') || !/^[0-9a-f-]{36}$/i.test(config.terminalId||'')) {
-      $('login-message').textContent='Setup pending: fill cloud/config.js after creating the Supabase project.';$('signin').disabled=true;return;
+      $('login-message').textContent='Workspace configuration is incomplete.';$('signin').disabled=true;return;
     }
     if(!window.supabase){$('login-message').textContent='Could not load the connection library. Check your internet connection.';$('signin').disabled=true;return;}
-    client=window.supabase.createClient(config.url,config.publishableKey,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}});
+    client=window.supabase.createClient(config.url,config.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
     client.auth.onAuthStateChange((_event,next)=>{setTimeout(()=>setSession(next),0);});
+    const restored=await client.auth.getSession();if(restored.data.session)setSession(restored.data.session);
+    try{const status=await passcodeRequest({action:'status'});$('setup-account').hidden=!!status.configured;}catch{$('login-message').textContent='Passcode service is being configured.';}
+    for(const id of ['passcode','new-passcode','confirm-passcode'])$(id).addEventListener('input',e=>{e.target.value=e.target.value.replace(/[^0-9]/g,'').slice(0,6);});
+    $('setup-account').onclick=()=>{$('account-form').hidden=!$('account-form').hidden;};
     $('login-form').onsubmit=async event=>{
-      event.preventDefault();$('signin').disabled=true;$('login-message').textContent='Signing in…';
-      try {const {data,error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;setSession(data.session);$('login-message').textContent='';}
-      catch{$('login-message').textContent='Sign-in failed. Check your credentials and connection.';}
-      finally{$('password').value='';$('signin').disabled=false;}
+      event.preventDefault();$('signin').disabled=true;$('login-message').textContent='Unlocking…';
+      let locked=false;
+      try{const tokens=await passcodeRequest({action:'login',passcode:$('passcode').value});const {data,error}=await client.auth.setSession(tokens);if(error)throw error;setSession(data.session);$('login-message').textContent='';}
+      catch(error){$('login-message').textContent=error.message||'Could not unlock the workspace.';if(error.retryAfter>0){locked=true;let remaining=error.retryAfter;const timer=setInterval(()=>{remaining--;$('login-message').textContent='Too many attempts. Try again in '+remaining+' seconds.';if(remaining<=0){clearInterval(timer);$('signin').disabled=false;$('login-message').textContent='You can try again.';}},1000);}}
+      finally{$('passcode').value='';if(!locked)$('signin').disabled=false;}
     };
-    $('signout').onclick=async()=>{setSession(null);try{await client.auth.signOut({scope:'local'});}catch{$('login-message').textContent='Signed out locally.';}};
+    $('account-form').onsubmit=async event=>{
+      event.preventDefault();$('account-signin').disabled=true;$('login-message').textContent='Signing in…';
+      try{const {data,error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;setSession(data.session);$('login-message').textContent='';$('passcode-dialog').showModal();}
+      catch{$('login-message').textContent='Sign-in failed. Check your credentials and connection.';}
+      finally{$('password').value='';$('account-signin').disabled=false;}
+    };
+    $('open-passcode').onclick=()=>{if(session){$('passcode-message').textContent='';$('passcode-dialog').showModal();}};
+    $('close-passcode').onclick=()=>{$('passcode-dialog').close();$('new-passcode').value='';$('confirm-passcode').value='';};
+    $('passcode-form').onsubmit=async event=>{
+      event.preventDefault();if($('new-passcode').value!==$('confirm-passcode').value){$('passcode-message').textContent='Passcodes do not match.';return;}
+      $('save-passcode').disabled=true;$('passcode-message').textContent='Saving…';
+      try{await passcodeRequest({action:'set',passcode:$('new-passcode').value},true);$('passcode-message').textContent='Passcode saved. Use these six digits the next time you sign in.';$('setup-account').hidden=true;$('account-form').hidden=true;}
+      catch(error){$('passcode-message').textContent=error.message||'Could not save the passcode.';}
+      finally{$('new-passcode').value='';$('confirm-passcode').value='';$('save-passcode').disabled=false;}
+    };
+    $('signout').onclick=async()=>{$('passcode-dialog').close();setSession(null);try{await client.auth.signOut({scope:'local'});}catch{$('login-message').textContent='Signed out locally.';}};
     $('refresh').onclick=()=>{void load();};
     window.addEventListener('hashchange',()=>{render(true);window.scrollTo(0,0);});
     $('motion').onclick=()=>{const paused=document.body.classList.toggle('paused');$('motion').textContent=paused?'Resume motion':'Pause motion';$('motion').setAttribute('aria-pressed',String(paused));};
