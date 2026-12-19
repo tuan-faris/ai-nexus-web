@@ -20,6 +20,9 @@
     $('connection').classList.toggle('warning', !live);
     $('stamp').textContent = 'Last received: ' + received;
     $('crumb').textContent = page[2];
+    const mapState={live,fresh,stream,received,hasData:!!snapshot};
+    if(key==='trademap' && $('trade-map-frame')){window.NexusTradeMap.sync(data,mapState);return;}
+    window.NexusTradeMap?.clear();
     const signature = [key, snapshot?.received_at, live, stream, fetchIssue].join('|');
     if (!force && signature === lastSignature) return;
     lastSignature = signature;
@@ -29,6 +32,7 @@
     const newOrb = $('main').querySelector('.orb');
     if (oldOrb && newOrb) newOrb.replaceWith(oldOrb);
     window.NexusViews.bind(() => render(true));
+    if(key==='trademap')window.NexusTradeMap.sync(data,mapState);
     if ($('sync-now')) $('sync-now').onclick = () => {void load();};
   }
   async function load() {
@@ -48,7 +52,7 @@
     const changed=session?.user.id!==next?.user.id;
     session=next;
     $('login').hidden=!!session;$('workspace').hidden=!session;
-    if(!session){generation++;snapshot=null;$('main').innerHTML='';lastSignature='';if(channel){client.removeChannel(channel);channel=null;}return;}
+    if(!session){window.NexusTradeMap?.clear();generation++;snapshot=null;$('main').innerHTML='';lastSignature='';if(channel){client.removeChannel(channel);channel=null;}return;}
     if(changed){generation++;snapshot=null;lastSignature='';if(channel){client.removeChannel(channel);channel=null;}}
     if(!channel){channel=client.channel('nexus-private-monitor').on('postgres_changes',{
       event:'*',schema:'public',table:'nexus_snapshots',filter:`terminal_id=eq.${config.terminalId}`
