@@ -52,6 +52,7 @@
   function setSession(next) {
     const changed=session?.user.id!==next?.user.id;
     session=next;
+    window.NexusMobilePush?.session(next);
     window.NexusAndroid?.postMessage(JSON.stringify({type:"session",signedIn:!!session}));
     $('login').hidden=!!session;$('workspace').hidden=!session;
     if(!session){window.NexusTradeMap?.clear();generation++;snapshot=null;$('main').innerHTML='';lastSignature='';if(channel){client.removeChannel(channel);channel=null;}return;}
@@ -75,6 +76,7 @@
     }
     if(!window.supabase){$('login-message').textContent='Could not load the connection library. Check your internet connection.';$('signin').disabled=true;return;}
     client=window.supabase.createClient(config.url,config.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+    window.NexusMobilePush?.connect(client,config);
     client.auth.onAuthStateChange((_event,next)=>{setTimeout(()=>setSession(next),0);});
     const restored=await client.auth.getSession();if(restored.data.session)setSession(restored.data.session);
     try{const status=await passcodeRequest({action:'status'});$('setup-account').hidden=!!status.configured;}catch{$('login-message').textContent='Passcode service is being configured.';}
@@ -102,7 +104,7 @@
       catch(error){$('passcode-message').textContent=error.message||'Could not save the passcode.';}
       finally{$('new-passcode').value='';$('confirm-passcode').value='';$('save-passcode').disabled=false;}
     };
-    $('signout').onclick=async()=>{$('passcode-dialog').close();setSession(null);try{await client.auth.signOut({scope:'local'});}catch{$('login-message').textContent='Signed out locally.';}};
+    $('signout').onclick=async()=>{$('passcode-dialog').close();setSession(null);await window.NexusMobilePush?.unregister();try{await client.auth.signOut({scope:'local'});}catch{$('login-message').textContent='Signed out locally.';}};
     $('refresh').onclick=()=>{void load();};
     window.addEventListener('hashchange',()=>{render(true);window.scrollTo(0,0);});
     $('motion').onclick=()=>{const paused=document.body.classList.toggle('paused');$('motion').textContent=paused?'Resume motion':'Pause motion';$('motion').setAttribute('aria-pressed',String(paused));};
