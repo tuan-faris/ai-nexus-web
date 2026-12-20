@@ -23,7 +23,7 @@
     const mapState={live,fresh,stream,received,hasData:!!snapshot};
     if(key==='trademap' && $('trade-map-frame')){window.NexusTradeMap.sync(data,mapState);return;}
     window.NexusTradeMap?.clear();
-    const signature = [key, snapshot?.received_at, live, stream, fetchIssue].join('|');
+    const signature = [key, snapshot?.received_at, data.entry_audit_at, live, stream, fetchIssue].join('|');
     if (!force && signature === lastSignature) return;
     lastSignature = signature;
     $('nav').innerHTML = pages.map(([id,icon,name],i)=>`<a href="#${id}" class="${id===key?'on':''}" ${id===key?'aria-current="page"':''}><em>${icon}</em>${name}<small>${String(i+1).padStart(2,'0')}</small></a>`).join('');
