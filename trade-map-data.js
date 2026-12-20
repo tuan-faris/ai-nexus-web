@@ -39,6 +39,11 @@
     if(position.opened<bars[0].t||position.opened>=bars.at(-1).t+seconds)return null;
     return bars.findLastIndex(b=>b.t<=position.opened);
   }
-  window.NexusTradeData={number,price,esc,candles,normalise,locate};
+  function ema(bars,period){
+    if(!Number.isInteger(period)||period<1)return [];
+    let value=null,total=0;const alpha=2/(period+1);
+    return bars.map((b,i)=>{total+=b.c;if(i<period-1)return null;if(i===period-1)value=total/period;else value=alpha*b.c+(1-alpha)*value;return value;});
+  }
+  window.NexusTradeData={number,price,esc,candles,normalise,locate,ema};
 })();
 

@@ -29,3 +29,7 @@ The compact English interface uses a six-digit passcode. An owner signs in once 
 
 Trade Map now opens on H1 and receives up to 2,016 closed M5 bars, clipped to seven days ending at the latest available broker candle. Weekends and market closures contain no fabricated candles. M15/H1 aggregate this complete window; the overview retains its compact 80-bar chart. History refreshes every 60 seconds within the publisher's normal monitoring feed.
 
+
+## Professional monitoring workspace
+
+Twelve views include Portfolio Analytics (weighted entries, lot exposure and reported stop coverage), System Health (separate cloud, source, MT5 and worker timestamps), Alert Center (current in-session conditions), and private on-demand CSV/JSON exports. No background push service or historical deal analytics is implied. Trade Map offers 1/3/7-day windows and optional EMA20/EMA50 overlays, calculated from available closed bars with an SMA seed. All entries remain plotted. Historical samples before an EMA warm-up are omitted.

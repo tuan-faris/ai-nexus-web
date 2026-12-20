@@ -32,6 +32,7 @@
     const newOrb = $('main').querySelector('.orb');
     if (oldOrb && newOrb) newOrb.replaceWith(oldOrb);
     window.NexusViews.bind(() => render(true));
+    window.NexusPro?.bind(data,{live,fresh,stream,received,hasData:!!snapshot});
     if(key==='trademap')window.NexusTradeMap.sync(data,mapState);
     if ($('sync-now')) $('sync-now').onclick = () => {void load();};
   }

@@ -4,6 +4,9 @@
   const adapter=window.NexusTradeData,esc=adapter.esc;
   let current=null,positions=[],bars=[],sourceRows=[],selected=-1,tf='H1',showLevels=true,count=80,end=0,geo=null,drag=null,priceLabel='BID PRICE',selectedKey=null;
   let lastHeight=0;
+  let rangeDays=7,showEMA=false,hasWeek=false;
+  const updateHint=()=>{$('chart-hint').textContent=(hasWeek?'Last '+rangeDays+' day'+(rangeDays===1?'':'s'):'Limited source history')+' · '+tf+' · Scroll to zoom · Drag to pan';};
+  function fitRange(){const last=bars.at(-1);count=last?Math.max(1,bars.filter(b=>b.t>last.t-rangeDays*86400).length):0;end=bars.length;}
   const price=n=>Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
   const color={entry:'#8ab7ff',tp:'#6be6cb',sl:'#de8994',current:'#d6e4ed'};
   const post=data=>{if(window.parent!==window)window.parent.postMessage(data,location.origin);};
@@ -41,6 +44,7 @@
     out+='<g clip-path="url(#plot-clip)">';
     const volumeMax=Math.max(1,...view.map(b=>b.v)),volumeH=31;
     view.forEach(b=>{const cx=x(b.index),bull=b.c>=b.o,c=bull?'#6ecab2':'#b77986',bw=Math.max(1.2,Math.min(7,step*.6));out+=`<rect x="${cx-bw/2}" y="${bottom-b.v/volumeMax*volumeH}" width="${bw}" height="${b.v/volumeMax*volumeH}" fill="${c}" opacity=".08"/><path d="M${cx} ${y(b.h)}V${y(b.l)}" stroke="${c}" stroke-width=".85"/><rect x="${cx-bw/2}" y="${Math.min(y(b.o),y(b.c))}" width="${bw}" height="${Math.max(1.1,Math.abs(y(b.o)-y(b.c)))}" rx=".5" fill="${c}"/>`;});
+    if(showEMA)for(const [period,c] of [[20,'#e8bd78'],[50,'#b79bea']]){const values=adapter.ema(bars,period);let started=false;const path=view.map(b=>{const v=values[b.index];if(v===null)return '';const part=`${started?'L':'M'}${x(b.index).toFixed(2)} ${y(v).toFixed(2)}`;started=true;return part;}).join(' ');out+=`<path data-indicator="ema${period}" d="${path}" fill="none" stroke="${c}" stroke-width="1.4" opacity=".9"><title>EMA ${period} · historical close prices</title></path>`;}
     out+='</g>';
     const badges=[];
     active.forEach(pos=>{
@@ -90,21 +94,23 @@
   stage.addEventListener('pointerup',()=>{drag=null;});stage.addEventListener('pointercancel',()=>{drag=null;});
   function zoom(direction){count=Math.max(Math.min(12,bars.length),Math.min(bars.length,count+direction*10));end=Math.max(count,Math.min(bars.length,end));draw();}
   stage.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1:-1);},{passive:false});
-  const reset=()=>{count=bars.length;end=bars.length;draw();};
+  const reset=()=>{fitRange();draw();};
   $('zoom-in').onclick=()=>zoom(-1);$('zoom-out').onclick=()=>zoom(1);$('reset-chart').onclick=reset;$('fit').onclick=reset;
+  $('history-range').onchange=e=>{rangeDays=Number(e.target.value);fitRange();updateHint();draw();};
+  $('ema-toggle').onclick=()=>{showEMA=!showEMA;$('ema-toggle').classList.toggle('active',showEMA);$('ema-toggle').setAttribute('aria-pressed',String(showEMA));draw();};
   $('levels').onclick=()=>{showLevels=!showLevels;$('levels').classList.toggle('active',showLevels);$('levels').setAttribute('aria-pressed',String(showLevels));draw();};
   function expandChart(force){const expanded=typeof force==='boolean'?force:!$('terminal').classList.contains('expanded');$('terminal').classList.toggle('expanded',expanded);document.body.classList.toggle('chart-expanded',expanded);post({type:'nexus-trade-map-expand',expanded});$('fullscreen').setAttribute('aria-pressed',String(expanded));$('fullscreen').innerHTML=expanded?'⛶ <span>Exit full screen</span>':'⛶ <span>Full screen</span>';requestAnimationFrame(()=>{draw();notifyHeight();});}
   $('fullscreen').onclick=()=>expandChart();
   document.addEventListener('keydown',e=>{if(e.key==='Escape')expandChart(false);});
-  document.querySelectorAll('[data-tf]').forEach(b=>b.onclick=()=>{if(b.disabled)return;tf=b.dataset.tf;document.querySelectorAll('[data-tf]').forEach(t=>t.classList.toggle('active',t===b));$('chart-symbol').textContent=$('symbol-name').textContent+' · '+tf;$('timeframe-label').textContent=tf;bars=adapter.candles(sourceRows,tf);count=bars.length;end=bars.length;mapEntryTimes();$('chart-hint').textContent='Last 7 days · '+tf+' · Scroll to zoom · Drag to pan';renderDetails();draw();});
+  document.querySelectorAll('[data-tf]').forEach(b=>b.onclick=()=>{if(b.disabled)return;tf=b.dataset.tf;document.querySelectorAll('[data-tf]').forEach(t=>t.classList.toggle('active',t===b));$('chart-symbol').textContent=$('symbol-name').textContent+' · '+tf;$('timeframe-label').textContent=tf;bars=adapter.candles(sourceRows,tf);fitRange();mapEntryTimes();updateHint();renderDetails();draw();});
   function receive(payload,state={}){
     const model=adapter.normalise(payload),oldLength=bars.length,atRight=end>=oldLength-1;
     sourceRows=payload.charts?.gold_week?.length?payload.charts.gold_week:(payload.charts?.gold||[]);bars=adapter.candles(sourceRows,tf);positions=model.positions;
     const match=positions.findIndex(p=>p.key===selectedKey);selected=match>=0?match:-1;selectedKey=positions[selected]?.key||null;
     current=model.current;priceLabel=model.priceLabel;
-    if(!oldLength){count=bars.length;end=bars.length;}else{count=Math.min(Math.max(1,count),bars.length);end=atRight?bars.length:Math.max(count,Math.min(bars.length,end));}
+    if(!oldLength){fitRange();}else{count=Math.min(Math.max(1,count),bars.length);end=atRight?bars.length:Math.max(count,Math.min(bars.length,end));}
     mapEntryTimes();
-    $('chart-hint').textContent=(payload.charts?.gold_week?.length?'Last 7 days':'Limited source history')+' · '+tf+' · Scroll to zoom · Drag to pan';
+    hasWeek=!!payload.charts?.gold_week?.length;updateHint();
     $('symbol-name').textContent=model.symbol;$('chart-symbol').textContent=model.symbol+' · '+tf;
     $('quote-price').textContent=price(current);$('quote-change').textContent=priceLabel==='BID PRICE'?'Bid / USD per oz':'Last source candle close';
     $('feed-state').textContent=state.live?'SOURCE CONNECTED':'OFFLINE / LAST SNAPSHOT';$('feed-state').classList.toggle('capture-offline',!state.live);
