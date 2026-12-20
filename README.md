@@ -26,3 +26,6 @@ The same-origin embedded chart receives data only from its authenticated parent.
 
 The compact English interface uses a six-digit passcode. An owner signs in once to set it through Passcode settings. The Supabase Edge Function verifies it against a private bcrypt hash and issues a normal owner session; five failed attempts lock the terminal for 15 minutes. The browser contains no passcode or server key. Existing snapshot RLS stays enforced. Backend source and migrations are maintained separately from this public frontend repository.
 
+
+Trade Map now opens on H1 and receives up to 2,016 closed M5 bars, clipped to seven days ending at the latest available broker candle. Weekends and market closures contain no fabricated candles. M15/H1 aggregate this complete window; the overview retains its compact 80-bar chart. History refreshes every 60 seconds within the publisher's normal monitoring feed.
+

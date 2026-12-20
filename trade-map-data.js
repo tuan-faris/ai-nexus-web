@@ -29,7 +29,7 @@
       const identity=[p.symbol,p.side,p.open_price,p.volume].join(':');const occurrence=repeats.get(identity)||0;repeats.set(identity,occurrence+1);
       return {key:identity+':'+occurrence,label:String(index+1).padStart(2,'0'),id:'POS-'+String(index+1).padStart(2,'0'),side:p.side,lots:number(p.volume),entry:price(p.open_price),tp:price(p.tp),sl:price(p.sl),current:price(p.current_price),opened:number(p.time)>0?number(p.time):null};
     });
-    const bars=candles(payload.charts?.gold);
+    const bars=candles(payload.charts?.gold_week?.length?payload.charts.gold_week:payload.charts?.gold);
     const bid=price(quote.bid),current=bid??bars.at(-1)?.c??null;
     return {symbol,positions,bars,current,priceLabel:bid?'BID PRICE':'LAST M5 CLOSE',sourceCollected:number(payload.source_collected_at)};
   }
@@ -41,3 +41,4 @@
   }
   window.NexusTradeData={number,price,esc,candles,normalise,locate};
 })();
+
