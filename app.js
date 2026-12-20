@@ -52,6 +52,7 @@
   function setSession(next) {
     const changed=session?.user.id!==next?.user.id;
     session=next;
+    window.NexusAndroid?.postMessage(JSON.stringify({type:"session",signedIn:!!session}));
     $('login').hidden=!!session;$('workspace').hidden=!session;
     if(!session){window.NexusTradeMap?.clear();generation++;snapshot=null;$('main').innerHTML='';lastSignature='';if(channel){client.removeChannel(channel);channel=null;}return;}
     if(changed){generation++;snapshot=null;lastSignature='';if(channel){client.removeChannel(channel);channel=null;}}

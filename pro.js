@@ -37,7 +37,7 @@
   }
   function csv(data){const fields=['symbol','side','volume','open_price','current_price','sl','tp','profit'];const cell=value=>{let s=String(value??'');if(typeof value==='string'&&/^[\s]*[=+\-@]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};return [fields,...(data.positions||[]).map(p=>fields.map(k=>p[k]))].map(r=>r.map(cell).join(',')).join('\r\n');}
   function bind(data,state){
-    const save=(text,type,name)=>{const link=document.createElement('a'),url=URL.createObjectURL(new Blob([text],{type}));link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);document.getElementById('export-message').textContent='Export downloaded. Keep this file private.';};
+    const save=(text,type,name)=>{if(window.NexusAndroid){window.NexusAndroid.postMessage(JSON.stringify({type:"export",mime:type,content:text}));document.getElementById("export-message").textContent="Choose where to save your report.";return;}const link=document.createElement('a'),url=URL.createObjectURL(new Blob([text],{type}));link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);document.getElementById('export-message').textContent='Export downloaded. Keep this file private.';};
     const positions=document.getElementById('export-positions'),snapshot=document.getElementById('export-snapshot');
     if(positions)positions.onclick=()=>save(csv(data),'text/csv;charset=utf-8','nexus-positions.csv');
     if(snapshot)snapshot.onclick=()=>save(JSON.stringify({received:state.received,payload:data},null,2),'application/json','nexus-snapshot.json');
