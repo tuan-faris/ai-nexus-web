@@ -2,6 +2,8 @@
 (() => {
   'use strict';
   const exact={
+    'MENGUJI':'TESTING',
+    'SELESAI':'COMPLETED',
     'Adakah menunggu satu candle memperbaiki entry trend?':'Does waiting one candle improve trend entries?',
     'Bandingkan harga buka berikutnya dengan entry satu bar kemudian dan waktu keluar yang sama.':'Compare the next opening price with an entry one bar later, using the same exit time.',
     'Adakah melawan arah breakout lebih baik?':'Does trading against the breakout perform better?',
