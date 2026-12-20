@@ -26,7 +26,7 @@
     const signature = [key, snapshot?.received_at, live, stream, fetchIssue].join('|');
     if (!force && signature === lastSignature) return;
     lastSignature = signature;
-    $('nav').innerHTML = pages.map(([id,icon,name],i)=>`<a href="#${id}" class="${id===key?'on':''}" ${id===key?'aria-current="page"':''}><em>${icon}</em>${name}<small>0${i+1}</small></a>`).join('');
+    $('nav').innerHTML = pages.map(([id,icon,name],i)=>`<a href="#${id}" class="${id===key?'on':''}" ${id===key?'aria-current="page"':''}><em>${icon}</em>${name}<small>${String(i+1).padStart(2,'0')}</small></a>`).join('');
     const oldOrb = $('main').querySelector('.orb');
     $('main').innerHTML = window.NexusViews.render(key, data, {live,fresh,stream,received,hasData:!!snapshot});
     const newOrb = $('main').querySelector('.orb');
