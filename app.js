@@ -11,7 +11,7 @@
     const pages = window.NexusViews.pages;
     const key = pages.some(([id]) => id === location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
     const page = pages.find(([id]) => id === key);
-    const data = snapshot?.payload || {};
+    const data = window.NexusMoney.present(snapshot?.payload || {});
     const fresh = age(snapshot?.received_at) <= 60;
     const sourceAge = data.source_collected_at ? Math.max(0, Date.now()/1000-data.source_collected_at) : Infinity;
     const live = Boolean(!fetchIssue && fresh && sourceAge < 60 && data.mt5_online);
@@ -19,6 +19,7 @@
     $('connection').textContent = !snapshot ? 'Waiting for source data' : `${live?'Source online':'Offline or stale'} · ${stream}${fetchIssue?' · Refresh failed':''}`;
     $('connection').classList.toggle('warning', !live);
     $('stamp').textContent = 'Last received: ' + received;
+    $('money-note').textContent = data.money_display?.note||'';
     $('crumb').textContent = page[2];
     const mapState={live,fresh,stream,received,hasData:!!snapshot};
     if(key==='trademap' && $('trade-map-frame')){window.NexusTradeMap.sync(data,mapState);return;}
