@@ -24,6 +24,7 @@
     const mapState={live,fresh,stream,received,hasData:!!snapshot};
     if(key==='trademap' && $('trade-map-frame')){window.NexusTradeMap.sync(data,mapState);return;}
     window.NexusTradeMap?.clear();
+    if(key==='settings'&&$('nexus-settings'))return;
     const signature = [key, snapshot?.received_at, data.entry_audit_at, live, stream, fetchIssue].join('|');
     if (!force && signature === lastSignature) return;
     lastSignature = signature;
@@ -33,10 +34,12 @@
     const newOrb = $('main').querySelector('.orb');
     if (oldOrb && newOrb) newOrb.replaceWith(oldOrb);
     window.NexusViews.bind(() => render(true));
+    if(key==='settings')window.NexusSettings.bind();
     window.NexusPro?.bind(data,{live,fresh,stream,received,hasData:!!snapshot});
     if(key==='trademap')window.NexusTradeMap.sync(data,mapState);
     if ($('sync-now')) $('sync-now').onclick = () => {void load();};
   }
+  window.NexusControl={async getSettings(){if(!session)throw Error('Sign in required.');const {data,error}=await client.rpc('nexus_get_settings',{p_terminal_id:config.terminalId});if(error)throw error;return data;},async saveSettings(revision,desired){if(!session)throw Error('Sign in required.');const {data,error}=await client.rpc('nexus_save_settings',{p_terminal_id:config.terminalId,p_expected_revision:revision,p_desired:desired});if(error)throw error;return data;}};
   async function load() {
     if(!session)return;
     const epoch=generation;
