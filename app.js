@@ -37,6 +37,7 @@
     if(key==='settings')window.NexusSettings.bind();
     if(key==='learning')window.NexusLearning.bind(data,mapState);
     if(key==='overview'||key==='dailyprofit')window.NexusDailyProfit.bind(data,key);
+    if(key==='overview'||key==='advisor')window.NexusAdvisor.bind(data,key);
     window.NexusPro?.bind(data,{live,fresh,stream,received,hasData:!!snapshot});
     if(key==='trademap')window.NexusTradeMap.sync(data,mapState);
     if ($('sync-now')) $('sync-now').onclick = () => {void load();};
