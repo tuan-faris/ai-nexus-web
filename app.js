@@ -47,7 +47,7 @@
     if(!session)return;
     const epoch=generation;
     try {
-      const {data,error}=await client.from('nexus_snapshots').select('terminal_id,payload,received_at').eq('terminal_id',config.terminalId).maybeSingle();
+      const {data,error}=config.backend==='local'?{data:await client.readSnapshot(),error:null}:await client.from('nexus_snapshots').select('terminal_id,payload,received_at').eq('terminal_id',config.terminalId).maybeSingle();
       if(epoch!==generation||!session)return;
       if(error)throw error;
       snapshot=data;fetchIssue=false;render();
@@ -64,12 +64,14 @@
     $('login').hidden=!!session;$('workspace').hidden=!session;
     if(!session){window.NexusTradeMap?.clear();generation++;snapshot=null;$('main').innerHTML='';lastSignature='';if(channel){client.removeChannel(channel);channel=null;}return;}
     if(changed){generation++;snapshot=null;lastSignature='';if(channel){client.removeChannel(channel);channel=null;}}
-    if(!channel){channel=client.channel('nexus-private-monitor').on('postgres_changes',{
+    if(config.backend==='local'){stream='Direct laptop · polling';}
+    else if(!channel){channel=client.channel('nexus-private-monitor').on('postgres_changes',{
       event:'*',schema:'public',table:'nexus_snapshots',filter:`terminal_id=eq.${config.terminalId}`
     },()=>{void load();}).subscribe(status=>{stream=status==='SUBSCRIBED'?'Realtime connected':'Polling fallback';render();});}
     void load();
   }
   async function passcodeRequest(body, authenticated = false) {
+    if(config.backend==='local')return client.passcode(body,authenticated);
     const headers={'Content-Type':'application/json','apikey':config.publishableKey};
     if(authenticated){const {data}=await client.auth.getSession();if(!data.session)throw new Error('Sign-in required');headers.Authorization='Bearer '+data.session.access_token;}
     const response=await fetch(config.url+'/functions/v1/nexus-passcode',{method:'POST',headers,body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(25000)});
@@ -78,15 +80,16 @@
     return data;
   }
   async function init() {
-    if(!/^https:\/\/[^/]+\/?$/.test(config.url||'') || !(config.publishableKey||'').startsWith('sb_publishable_') || !/^[0-9a-f-]{36}$/i.test(config.terminalId||'')) {
+    const local=config.backend==='local';
+    if(!/^[0-9a-f-]{36}$/i.test(config.terminalId||'') || (local?!/^https:\/\/[^/]+\/?$/.test(config.localUrl||''):(!/^https:\/\/[^/]+\/?$/.test(config.url||'') || !(config.publishableKey||'').startsWith('sb_publishable_')))) {
       $('login-message').textContent='Workspace configuration is incomplete.';$('signin').disabled=true;return;
     }
-    if(!window.supabase){$('login-message').textContent='Could not load the connection library. Check your internet connection.';$('signin').disabled=true;return;}
-    client=window.supabase.createClient(config.url,config.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+    if(!(local?window.NexusLocal:window.supabase)){$('login-message').textContent='Could not load the connection library. Check your internet connection.';$('signin').disabled=true;return;}
+    try{client=local?window.NexusLocal.createClient(config):window.supabase.createClient(config.url,config.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});}catch{$('login-message').textContent='Workspace connection configuration is invalid.';return;}
     window.NexusMobilePush?.connect(client,config);
     client.auth.onAuthStateChange((_event,next)=>{setTimeout(()=>setSession(next),0);});
     const restored=await client.auth.getSession();if(restored.data.session)setSession(restored.data.session);
-    try{const status=await passcodeRequest({action:'status'});$('setup-account').hidden=!!status.configured;}catch{$('login-message').textContent='Passcode service is being configured.';}
+    try{const status=await passcodeRequest({action:'status'});$('setup-account').hidden=local||!!status.configured;if(local&&!status.configured)$('login-message').textContent='Create the local passcode on your laptop first: http://127.0.0.1:8772';}catch{$('login-message').textContent=local?'Laptop connection unavailable. Check that NEXUS and Tailscale are running.':'Passcode service is being configured.';}
     for(const id of ['passcode','new-passcode','confirm-passcode'])$(id).addEventListener('input',e=>{e.target.value=e.target.value.replace(/[^0-9]/g,'').slice(0,6);});
     $('setup-account').onclick=()=>{$('account-form').hidden=!$('account-form').hidden;};
     $('login-form').onsubmit=async event=>{
@@ -116,7 +119,7 @@
     window.addEventListener('hashchange',()=>{render(true);window.scrollTo(0,0);});
     $('motion').onclick=()=>{const paused=document.body.classList.toggle('paused');$('motion').textContent=paused?'Resume motion':'Pause motion';$('motion').setAttribute('aria-pressed',String(paused));};
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)void load();});
-    setInterval(()=>{void load();},30000);setInterval(render,5000);
+    setInterval(()=>{if(!document.hidden)void load();},local?10000:30000);setInterval(render,5000);
   }
   void init();
 })();
