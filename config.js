@@ -1,6 +1,6 @@
-// Public configuration only. Never place passwords or secret/service-role keys here.
+// Public endpoint configuration only. Credentials and account data remain on the laptop.
 window.NEXUS_CLOUD = Object.freeze({
-  url: 'https://ijgrryormzlqqybxqgpk.supabase.co',
-  publishableKey: 'sb_publishable_1ISIYKqn2gBZt4MLGBgpJw_kOH-A27V',
+  backend: 'local',
+  localUrl: 'https://desktop-81ltqe2.tail2b1efc.ts.net:8443',
   terminalId: '6c9a71bb-0c4c-49b2-ac10-296f62474f03'
 });
